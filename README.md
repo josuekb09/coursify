@@ -1,5 +1,34 @@
 # Coursify
 
+Live app: https://coursify-a1a0d.web.app
+
+Coursify is a workspace for South African teachers. Teachers share the worksheets, slide decks, lesson plans and marking memos they already use, filed by subject and grade. They message each other, keep a profile that exports a CV, find colleagues in a directory, and plan meetups. Accounts and resources live in Firebase (Authentication, Firestore, Storage).
+
+## Draft a quiz and its memorandum from a file you already have
+
+A verified teacher opens one of their own resources, or picks a PPTX, DOCX or PDF from their device (up to 20 MB). The file is read in the browser: nothing is uploaded. The app shows the text page by page, with speaker notes and footnotes kept separate. All pages start ticked, while speaker notes and footnotes start unticked. The teacher unticks what should not be sent, can correct the text, and ticks a consent box. One request then goes to Gemini (gemini-3.5-flash-lite) through Firebase AI Logic, with App Check proving the call comes from this app. There is no server.
+
+Every question must quote a line from the page that proves its answer. The app checks each quote against the text that was sent, and drops any question whose quote is not there. The draft screen lets the teacher edit, delete, copy or print the questions and the memorandum separately, and every memorandum answer carries its quote and page.
+
+Set VITE_RECAPTCHA_ENTERPRISE_SITE_KEY in .env.local for the AI features, with an App Check key registered in the Firebase console.
+
+The output is a draft. Check every answer before use.
+
+## Limits
+
+- The AI runs on Firebase's free tier and stops when the quota is reached.
+- On the free tier Google may use the text sent to improve its products. The consent screen says what will be sent.
+- Files over about 650 KB stay on the author's device unless a Storage bucket is configured.
+- SACE verification is manual, done by the maintainer.
+- No OCR: scanned files have no text to send.
+- The quiz is for verified teachers only.
+
+## Built for ForgeHacks December 2026
+
+Coursify existed before the event; the GitHub repository was created on 1 September 2026, from a starter project committed on 30 August, and the sharing, messaging, profiles, meetups and verification parts were built in September and October. For ForgeHacks, the quiz feature above was added, with the supporting fixes and tests, in four commits on 26 December 2026. See the submission description for the full list.
+
+---
+
 A professional social network for educators. Accounts, follows, messages, and resources live in **Firebase** (Authentication, Firestore, and Storage), so a teacher can sign in on a phone or a laptop with the same work email.
 
 The frontend is a static React/Vite app. Deploy it for free with **Firebase Hosting**.
