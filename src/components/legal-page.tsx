@@ -210,8 +210,9 @@ function Terms() {
       </Section>
       <Section title="5. Verified badge">
         <p>
-          Sharing resources and hosting meetups is reserved for verified teachers. A member is verified once the
-          Coursify team has matched their SACE registration number and name on the public SACE register. The badge
+          Sharing resources and hosting meetups is reserved for verified teachers. Verification is done
+          manually: a Coursify administrator looks up each SACE registration number on the public SACE register and
+          checks that the name matches before giving the badge. It is not automatic, so it can take some time. The badge
           confirms registration with SACE only; it is not a check of qualifications, employment or the quality of a
           resource. We may remove a badge if the registration cannot be confirmed or these terms are broken.
         </p>
@@ -284,7 +285,7 @@ function Cookies() {
 
 const docs: Record<LegalDoc, { title: string; updated: string; body: () => ReactNode }> = {
   privacy: { title: "Privacy Policy", updated: "26 December 2026", body: Privacy },
-  terms: { title: "Terms of Use", updated: "31 October 2026", body: Terms },
+  terms: { title: "Terms of Use", updated: "26 December 2026", body: Terms },
   cookies: { title: "Cookie Policy", updated: "26 December 2026", body: Cookies },
 }
 

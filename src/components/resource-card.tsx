@@ -3,12 +3,12 @@ import FormatMark from "@/components/format-mark"
 import Icons from "@/components/icons"
 import QuizModal from "@/components/quiz-modal"
 import ResourcePreview from "@/components/resource-preview"
+import useResourceDownload from "@/components/use-resource-download"
 import { subjectTint } from "@/data"
 import { extensionOf, formatBadge, inferResourceFormat, sourceKindLabel } from "@/formats"
 import { READABLE_EXTENSIONS } from "@/resource-bytes"
 import { useApp } from "@/store"
 import type { Resource } from "@/types"
-import { deliverResource } from "@/utils"
 import { useState } from "react"
 import { createPortal } from "react-dom"
 
@@ -21,12 +21,12 @@ export default function ResourceCard({
   compact?: boolean
   onAuthor?: (authorId: string) => void
 }) {
-  const { currentUser, downloadResource, deleteResource, toggleSave, isSaved, authorName, educatorById, isFounder, notify } =
+  const { currentUser, deleteResource, toggleSave, isSaved, authorName, educatorById, isFounder, notify } =
     useApp()
   const [previewOpen, setPreviewOpen] = useState(false)
   const [quizOpen, setQuizOpen] = useState(false)
   const [saving, setSaving] = useState(false)
-  const [downloading, setDownloading] = useState(false)
+  const { downloading, download, notice } = useResourceDownload(resource)
   const saved = isSaved(resource.id)
   const authorEducator = educatorById(resource.authorId)
   const author = authorEducator?.name ?? authorName(resource.authorId)
@@ -40,21 +40,6 @@ export default function ResourceCard({
     Boolean(resource.hasFile) &&
     READABLE_EXTENSIONS.includes(extensionOf(resource.fileName ?? ""))
   const hasSlidePreview = Boolean(resource.slides && resource.slides.length > 0)
-
-  async function handleDownload() {
-    if (downloading) return
-    setDownloading(true)
-    try {
-      const next = await downloadResource(resource.id)
-      const current = next ?? resource
-      const action = await deliverResource(current)
-      notify(action === "open" ? `Opening ${current.title}` : `Downloading ${current.title}`)
-    } catch (error) {
-      notify(error instanceof Error ? error.message : "Could not download that resource. Please try again.")
-    } finally {
-      setDownloading(false)
-    }
-  }
 
   async function handleSave() {
     if (saving) return
@@ -192,7 +177,7 @@ export default function ResourceCard({
             <button
               type="button"
               disabled={downloading}
-              onClick={() => void handleDownload()}
+              onClick={() => void download()}
               className="inline-flex min-h-10 items-center gap-2 rounded-lg bg-navy px-3.5 py-2 text-[13px] font-semibold text-white transition-colors hover:bg-navy-hover disabled:opacity-60"
             >
               {isLink ? <Icons.Link className="h-4 w-4" /> : <Icons.Download className="h-4 w-4" />}
@@ -202,6 +187,7 @@ export default function ResourceCard({
         </div>
       </article>
 
+      {notice}
       {quizOpen
         ? createPortal(<QuizModal resource={resource} onClose={() => setQuizOpen(false)} />, document.body)
         : null}

@@ -1,9 +1,10 @@
 import EducatorCard from "@/components/educator-card"
+import ResourceCard from "@/components/resource-card"
 import Icons from "@/components/icons"
 import { institutionLabels, subjectOptions } from "@/data"
 import { useApp } from "@/store"
 import type { InstitutionLevel, Subject } from "@/types"
-import { educatorMatchesQuery, rankEducatorSearchResults } from "@/utils"
+import { educatorMatchesQuery, rankEducatorSearchResults, searchResources } from "@/utils"
 import { useEffect, useMemo, useState } from "react"
 
 const POPULAR_SUBJECTS: Subject[] = [
@@ -26,7 +27,7 @@ export default function DirectoryView({
   onAuthor: (id: string) => void
   onMessage: (id: string) => void
 }) {
-  const { currentUser, educators } = useApp()
+  const { currentUser, directoryStatus, educators, resources, resourcesLoaded } = useApp()
   const [search, setSearch] = useState(query || "")
   const [level, setLevel] = useState<"All" | InstitutionLevel>("All")
   const [subject, setSubject] = useState<"All" | Subject>("All")
@@ -50,6 +51,13 @@ export default function DirectoryView({
     })
     return rankEducatorSearchResults(matches, needle, currentUser?.id)
   }, [currentUser?.id, educators, hasSearchFilter, level, search, subject])
+
+  // A level alone says nothing about resources, so they need a search or a subject.
+  const foundResources = useMemo(
+    () => (search.trim() || subject !== "All" ? searchResources(resources, search, subject) : []),
+    [resources, search, subject],
+  )
+  const loading = directoryStatus === "loading" || !resourcesLoaded
 
   const disciplineCounts = useMemo(() => {
     const map: Record<string, number> = {}
@@ -102,7 +110,7 @@ export default function DirectoryView({
           <input
             value={search}
             onChange={(event) => setSearch(event.target.value)}
-            placeholder="Search educator by full name, subject, university, or keyword…"
+            placeholder="Search colleagues and resources by name, title, subject or school…"
             className="w-full bg-transparent text-sm text-ink outline-none placeholder:text-muted/80 font-medium"
           />
           {search ? (
@@ -198,12 +206,28 @@ export default function DirectoryView({
       </div>
 
       {/* When Search / Filter is Active: Show Results */}
-      {hasSearchFilter ? (
+      {directoryStatus === "error" ? (
+        <p role="alert" className="mt-8 rounded-xl bg-warn-soft px-4 py-3 text-[13.5px] text-warn">
+          We couldn&apos;t load the directory. Check your connection, then refresh the page.
+        </p>
+      ) : null}
+      {hasSearchFilter && loading ? (
+        <section role="status" className="mt-8">
+          <p className="border-b border-line pb-3 font-mono text-xs text-muted">Loading colleagues and resources…</p>
+          <div aria-hidden="true" className="mt-6 grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
+            {[0, 1, 2].map((item) => (
+              <div key={item} className="h-40 animate-pulse rounded-xl border border-line bg-surface" />
+            ))}
+          </div>
+        </section>
+      ) : hasSearchFilter ? (
         <section className="mt-8">
           <div className="flex items-center justify-between border-b border-line pb-3">
             <p className="font-mono text-xs text-muted">
               Found <strong className="text-ink">{filtered.length}</strong>{" "}
-              {filtered.length === 1 ? "educator" : "educators"} matching your criteria
+              {filtered.length === 1 ? "educator" : "educators"} and{" "}
+              <strong className="text-ink">{foundResources.length}</strong>{" "}
+              {foundResources.length === 1 ? "resource" : "resources"} matching your criteria
             </p>
           </div>
 
@@ -218,12 +242,25 @@ export default function DirectoryView({
                 />
               ))}
             </div>
-          ) : (
+          ) : null}
+
+          {foundResources.length > 0 ? (
+            <>
+              <h2 className="mt-8 font-display text-lg font-bold text-ink">Resources</h2>
+              <div className="mt-4 grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
+                {foundResources.map((resource) => (
+                  <ResourceCard key={resource.id} resource={resource} onAuthor={onAuthor} />
+                ))}
+              </div>
+            </>
+          ) : null}
+
+          {filtered.length === 0 && foundResources.length === 0 && directoryStatus !== "error" ? (
             <div className="mt-8 rounded-2xl border border-dashed border-line-strong bg-surface p-12 text-center shadow-xs">
               <div className="mx-auto grid h-12 w-12 place-items-center rounded-xl bg-canvas text-muted">
                 <Icons.Search className="h-6 w-6" />
               </div>
-              <h2 className="mt-4 font-display text-lg font-bold text-ink">No educators matched your query</h2>
+              <h2 className="mt-4 font-display text-lg font-bold text-ink">No educators or resources matched your search</h2>
               <p className="mt-1 text-sm text-muted max-w-md mx-auto">
                 Try searching for a broader term, switching institution levels, or selecting &quot;All subjects&quot;.
               </p>
@@ -236,7 +273,7 @@ export default function DirectoryView({
                 <span>Clear all filters</span>
               </button>
             </div>
-          )}
+          ) : null}
         </section>
       ) : (
         /* Default Inspiring State: Clean Privacy-First Search Launchpad */
@@ -322,7 +359,7 @@ export default function DirectoryView({
                       </h3>
                     </div>
                     <div className="mt-4 flex items-center justify-between border-t border-line/50 pt-2 text-[11px] text-muted">
-                      <span>{count} {count === 1 ? "educator" : "educators"}</span>
+                      <span>{loading ? "Loading…" : `${count} ${count === 1 ? "educator" : "educators"}`}</span>
                       <span className="text-navy opacity-0 group-hover:opacity-100 transition-opacity">→</span>
                     </div>
                   </button>
@@ -351,9 +388,9 @@ export default function DirectoryView({
                   <Icons.VerifiedSeal className="h-5 w-5" />
                 </span>
                 <div>
-                  <h4 className="text-sm font-bold text-ink">Merit-Based Seals</h4>
+                  <h4 className="text-sm font-bold text-ink">SACE-Verified Badges</h4>
                   <p className="mt-1 text-xs text-muted leading-relaxed">
-                    Verified badges require verified credentials and active curriculum publishing.
+                    A Coursify administrator checks each SACE registration number by hand before giving a badge.
                   </p>
                 </div>
               </div>

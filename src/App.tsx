@@ -11,6 +11,7 @@ import Header from "@/components/header"
 import MeetupsView from "@/components/meetups-view"
 import MessagesView from "@/components/messages-view"
 import Profile from "@/components/profile"
+import ResourcePreview from "@/components/resource-preview"
 import SavedView from "@/components/saved-view"
 import Sidebar from "@/components/sidebar"
 import SubjectsView from "@/components/subjects-view"
@@ -75,7 +76,7 @@ export default function App() {
 }
 
 function Workspace() {
-  const { currentUser, educatorById, isFounder, live, signedIn, ready } = useApp()
+  const { currentUser, educatorById, isFounder, live, resources, signedIn, ready } = useApp()
   const [view, setView] = useState<View>("dashboard")
   const [profileId, setProfileId] = useState<string | null>(null)
   const [messagePeer, setMessagePeer] = useState<string | null>(null)
@@ -84,6 +85,7 @@ function Workspace() {
   const [verificationNeeded, setVerificationNeeded] = useState(false)
   const [verificationSignal, setVerificationSignal] = useState(0)
   const [uploadOpen, setUploadOpen] = useState(false)
+  const [foundId, setFoundId] = useState<string | null>(null)
   const [gate, setGate] = useState<"landing" | AuthMode>("landing")
   const [phase, setPhase] = useState<"landing" | "auth" | "app">("landing")
   const [profileEditing, setProfileEditing] = useState(false)
@@ -103,6 +105,7 @@ function Workspace() {
     setQuery("")
     setMenuOpen(false)
     setUploadOpen(false)
+    setFoundId(null)
     setProfileEditing(false)
     onboarded.current = false
   }, [signedIn, phase])
@@ -162,6 +165,7 @@ function Workspace() {
 
   const user = currentUser
   const profile = educatorById(profileId ?? user.id) ?? user
+  const found = resources.find((item) => item.id === foundId)
 
   function openUpload() {
     if (!user.verified && !isFounder) {
@@ -240,6 +244,7 @@ function Workspace() {
         onQuery={setQuery}
         onSearchSubmit={handleSearchSubmit}
         onColleague={goProfileFromSearch}
+        onResource={setFoundId}
         onDiscover={goDiscover}
         onDashboard={goDashboard}
         onProfile={() => goProfile(user.id)}
@@ -309,6 +314,7 @@ function Workspace() {
         </div>
       ) : null}
 
+      {found ? <ResourcePreview resource={found} onClose={() => setFoundId(null)} /> : null}
       {uploadOpen ? <UploadModal onClose={() => setUploadOpen(false)} /> : null}
       {verificationNeeded ? (
         <VerificationNeededDialog onClose={() => setVerificationNeeded(false)} onVerify={openVerification} />

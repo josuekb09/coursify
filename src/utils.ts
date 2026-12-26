@@ -146,22 +146,32 @@ export function followButtonLabel(following: boolean, followsYou: boolean) {
 }
 
 export function filterResources(pool: Resource[], query: string, subject: string) {
-  const needle = query.trim().toLowerCase()
+  const words = foldSearchText(query).split(/\s+/).filter(Boolean)
   return pool.filter((resource) => {
-    const matchSubject = subject === "All" || resource.subject === subject
-    if (!needle) return matchSubject
-    const haystack = [
+    if (subject !== "All" && resource.subject !== subject) return false
+    const text = [
       resource.title,
       resource.subject,
       resource.grade,
       resource.type,
       resource.format,
       resource.fileName ?? "",
-    ]
-      .join(" ")
-      .toLowerCase()
-    return matchSubject && haystack.includes(needle)
+    ].join(" ")
+    const haystack = foldSearchText(text)
+    return words.every((word) => haystack.includes(word))
   })
+}
+
+/** Resources that match the search, those with every word in the title first. */
+export function searchResources(pool: Resource[], query: string, subject = "All") {
+  const words = foldSearchText(query).split(/\s+/).filter(Boolean)
+  const inTitle = (resource: Resource) => {
+    const title = foldSearchText(resource.title)
+    return words.every((word) => title.includes(word))
+  }
+  return filterResources(pool, query, subject).sort(
+    (a, b) => Number(inTitle(b)) - Number(inTitle(a)) || a.title.localeCompare(b.title),
+  )
 }
 
 export function buildCvText(educator: Educator) {
@@ -371,9 +381,6 @@ export async function deliverResource(resource: Resource): Promise<"download" | 
     return "open"
   }
 
-  if (resource.localOnly) {
-    throw new Error("This file was saved only on the uploader's device, so it can't be downloaded here.")
-  }
   throw new Error("This file isn't available right now. Please try again later.")
 }
 

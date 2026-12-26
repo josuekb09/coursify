@@ -4,7 +4,7 @@ import Logo from "@/components/logo"
 import { isFounderEmail } from "@/security"
 import { useApp } from "@/store"
 import type { View } from "@/types"
-import { rankEducatorSearchResults } from "@/utils"
+import { rankEducatorSearchResults, searchResources } from "@/utils"
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from "react"
 
 export default function Header({
@@ -13,6 +13,7 @@ export default function Header({
   onQuery,
   onSearchSubmit,
   onColleague,
+  onResource,
   onDiscover,
   onDashboard,
   onProfile,
@@ -25,6 +26,7 @@ export default function Header({
   onQuery: (value: string) => void
   onSearchSubmit: () => void
   onColleague: (id: string) => void
+  onResource: (id: string) => void
   onDiscover: () => void
   onDashboard: () => void
   onProfile: () => void
@@ -32,7 +34,7 @@ export default function Header({
   onMessages: () => void
   onOpenMenu: () => void
 }) {
-  const { currentUser, educators, unreadCount, followBackSuggestions } = useApp()
+  const { currentUser, directoryStatus, educators, resources, resourcesLoaded, unreadCount, followBackSuggestions } = useApp()
   const inputRef = useRef<HTMLInputElement>(null)
   const mobileInputRef = useRef<HTMLInputElement>(null)
   const panelRef = useRef<HTMLDivElement>(null)
@@ -42,6 +44,14 @@ export default function Header({
     if (query.trim().length < 2) return []
     return rankEducatorSearchResults(educators, query, currentUser?.id).slice(0, 6)
   }, [currentUser?.id, educators, query])
+
+  const resourceMatches = useMemo(
+    () => (query.trim().length < 2 ? [] : searchResources(resources, query).slice(0, 5)),
+    [query, resources],
+  )
+  const searching = query.trim().length >= 2
+  const loading = directoryStatus === "loading" || !resourcesLoaded
+  const nothingFound = colleagueMatches.length === 0 && resourceMatches.length === 0
 
   const socialAlerts = unreadCount + followBackSuggestions.length
 
@@ -118,11 +128,16 @@ export default function Header({
 
         <div ref={panelRef} className="relative mx-auto hidden w-full max-w-xl lg:block">
           {renderSearchInput(inputRef)}
-          {focused && colleagueMatches.length > 0 ? (
+          {focused && searching ? (
             <div className="absolute left-0 right-0 top-[calc(100%+0.35rem)] overflow-hidden rounded-xl border border-line bg-surface shadow-[0_16px_48px_rgba(18,20,28,0.12)]">
-              <p className="px-3.5 py-2 font-mono text-[10px] uppercase tracking-[0.12em] text-muted">
-                Colleagues
-              </p>
+              {nothingFound ? (
+                <p role="status" className="px-3.5 py-3 text-[13px] text-muted">
+                  {loading ? "Loading colleagues and resources…" : "No colleagues or resources match that search."}
+                </p>
+              ) : null}
+              {colleagueMatches.length > 0 ? (
+                <p className="px-3.5 py-2 font-mono text-[10px] uppercase tracking-[0.12em] text-muted">Colleagues</p>
+              ) : null}
               {colleagueMatches.map((educator) => {
                 const isSelf = educator.id === currentUser?.id
                 return (
@@ -150,6 +165,30 @@ export default function Header({
                 </button>
                 )
               })}
+              {resourceMatches.length > 0 ? (
+                <p className="px-3.5 py-2 font-mono text-[10px] uppercase tracking-[0.12em] text-muted">Resources</p>
+              ) : null}
+              {resourceMatches.map((resource) => (
+                <button
+                  type="button"
+                  key={resource.id}
+                  onClick={() => {
+                    onResource(resource.id)
+                    setFocused(false)
+                  }}
+                  className="flex w-full items-center gap-3 px-3.5 py-2.5 text-left hover:bg-canvas"
+                >
+                  <span className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-navy-soft text-navy">
+                    <Icons.Book className="h-4 w-4" />
+                  </span>
+                  <span className="min-w-0">
+                    <span className="block truncate text-[13px] font-semibold text-ink">{resource.title}</span>
+                    <span className="block truncate text-[12px] text-muted">
+                      {resource.subject} · {resource.grade}
+                    </span>
+                  </span>
+                </button>
+              ))}
               <button
                 type="button"
                 onClick={() => {

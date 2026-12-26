@@ -37,6 +37,7 @@ import { extensionOf } from "@/formats"
 import { blobToDataUrl, deleteVaultFile, getVaultFile, saveVaultFile } from "@/file-vault"
 import {
   conversationIdFor,
+  deliverResource,
   formatBytes,
   initialsFromName,
   isEducatorOnline,
@@ -47,6 +48,8 @@ import {
 } from "@/utils"
 import { playMessageChime } from "@/sound"
 import { confirmEmail } from "@/email-confirmation"
+import { deliverAndCount, unavailableMessage } from "@/resource-download"
+import { ensureProfile, reviewRequest } from "@/verification"
 import { dispatchOfflineEmailNotification } from "@/notifications"
 import {
   EmailAuthProvider,
@@ -134,6 +137,9 @@ type AppStore = {
   toasts: Toast[]
   ready: boolean
   live: boolean
+  /** Whether the full list of colleagues has arrived from the server. */
+  directoryStatus: DirectoryStatus
+  resourcesLoaded: boolean
   login: (email: string, password: string) => Promise<string | null>
   signup: (input: SignupInput) => Promise<string | null>
   resetPassword: (email: string) => Promise<string | null>
@@ -151,7 +157,8 @@ type AppStore = {
     signal?: AbortSignal,
   ) => Promise<UploadResult>
   deleteResource: (id: string) => void
-  downloadResource: (id: string) => Promise<Resource | undefined>
+  /** Hands over the file, then counts the download. Throws FileUnavailableError if there is no file. */
+  downloadResource: (id: string) => Promise<"download" | "open">
   hydrateResource: (id: string) => Promise<Resource | undefined>
   toggleSave: (id: string) => Promise<void>
   isSaved: (id: string) => boolean
@@ -179,6 +186,8 @@ type AppStore = {
   authorName: (authorId: string) => string
   notify: (message: string) => void
 }
+
+type DirectoryStatus = "loading" | "ready" | "error"
 
 const AppContext = createContext<AppStore | null>(null)
 
@@ -751,7 +760,7 @@ const INLINE_FILE_LIMIT = 650_000
 export const VERIFIED_ONLY =
   "Only verified teachers can share resources and host meetups. Send your SACE number from the banner at the top of the page."
 
-export const TERMS_VERSION = "2026-10-31"
+export const TERMS_VERSION = "2026-12-26"
 
 /** Length beats complexity, but a password made of one character class is too easy to guess. */
 export function passwordIssue(password: string) {
@@ -798,6 +807,8 @@ export default function AppProvider({ children }: { children: ReactNode }) {
   const [hasAccounts, setHasAccounts] = useState(false)
   const [ready, setReady] = useState(false)
   const [live, setLive] = useState(false)
+  const [directoryStatus, setDirectoryStatus] = useState<DirectoryStatus>("loading")
+  const [resourcesLoaded, setResourcesLoaded] = useState(false)
   const [toasts, setToasts] = useState<Toast[]>([])
   const [hydratedFiles, setHydratedFiles] = useState<Record<string, string>>({})
   const [sessionProfile, setSessionProfile] = useState<Educator | null>(null)
@@ -927,6 +938,7 @@ export default function AppProvider({ children }: { children: ReactNode }) {
         )
         if (!confirmed) return "Confirm your email address first, then send your request."
         setConfirmedUid(authUser.uid)
+        if (currentUser) await timedWrite(ensureProfile(getFirebaseDb(), authUser.uid, educatorPayload(currentUser)))
         await timedWrite(
           setDoc(doc(getFirebaseDb(), "verificationRequests", authUser.uid), {
             saceNumber,
@@ -942,27 +954,14 @@ export default function AppProvider({ children }: { children: ReactNode }) {
         return firebaseErrorMessage(error)
       }
     },
-    [authUser, currentUser?.name, notify],
+    [authUser, currentUser, notify],
   )
 
   const reviewVerification = useCallback(
     async (uid: string, decision: "approved" | "rejected", note?: string) => {
       if (!isFounder) return "Only the Coursify team can review requests."
-      const db = getFirebaseDb()
-      const now = new Date().toISOString()
       try {
-        const batch = writeBatch(db)
-        batch.update(doc(db, "verificationRequests", uid), {
-          status: decision,
-          reviewedAt: now,
-          note: sanitizePlainText(note ?? "", 300),
-        })
-        batch.update(doc(db, "educators", uid), {
-          verified: decision === "approved",
-          badgeClaimed: decision === "approved",
-          badgeClaimedAt: decision === "approved" ? now : deleteField(),
-        })
-        await timedWrite(batch.commit())
+        await timedWrite(reviewRequest(getFirebaseDb(), uid, decision, sanitizePlainText(note ?? "", 300)))
         notify(decision === "approved" ? "Teacher verified." : "Request declined.")
         return null
       } catch (error) {
@@ -1063,6 +1062,8 @@ export default function AppProvider({ children }: { children: ReactNode }) {
   }, [notify])
 
   useEffect(() => {
+    setDirectoryStatus("loading")
+    setResourcesLoaded(false)
     if (!authUser?.uid || !isFirebaseConfigured()) {
       setEducators([])
       setResources([])
@@ -1094,7 +1095,12 @@ export default function AppProvider({ children }: { children: ReactNode }) {
       ),
       onSnapshot(
         collection(db, "educators"),
+        // The first answer can come from this browser's cache, which holds only the member's own
+        // profile. Metadata changes tell us when the server's full list has arrived.
+        { includeMetadataChanges: true },
         (snap) => {
+          if (!snap.metadata.fromCache) setDirectoryStatus("ready")
+          if (snap.docChanges().length === 0) return
           const incoming = snap.docs.map((item) => toEducator(item.id, asRecord(item.data())))
           setEducators((current) => {
             const mineIncoming = incoming.find((item) => item.id === uid)
@@ -1107,12 +1113,16 @@ export default function AppProvider({ children }: { children: ReactNode }) {
           })
           setLive(true)
         },
-        onListenError,
+        () => {
+          setDirectoryStatus("error")
+          onListenError()
+        },
       ),
       onSnapshot(
         collection(db, "resources"),
         (snap) => {
           setResources(snap.docs.map((item) => toResource(item.id, asRecord(item.data()))))
+          setResourcesLoaded(true)
         },
         onListenError,
       ),
@@ -1424,6 +1434,8 @@ export default function AppProvider({ children }: { children: ReactNode }) {
             deleteStorageFolder(`avatars/${uid}`),
             deleteStorageFolder(`resources/${uid}`),
           ])
+          // Left behind, a request can never be approved: the badge has no profile to go on.
+          await timedWrite(deleteDoc(doc(db, "verificationRequests", uid)))
           await timedWrite(deleteDoc(doc(db, "educators", uid)))
           await withTimeout(deleteUser(active), 12_000, "Could not delete your login. Please try again.")
         })(),
@@ -1758,15 +1770,15 @@ export default function AppProvider({ children }: { children: ReactNode }) {
   const downloadResource = useCallback(
     async (id: string) => {
       const resource = await hydrateResource(id)
-      if (!resource) return undefined
-      try {
-        await timedWrite(updateDoc(doc(getFirebaseDb(), "resources", id), { downloads: increment(1) }))
-      } catch {
-        /* still allow the download */
-      }
-      return { ...resource, downloads: resource.downloads + 1 }
+      if (!resource) throw new Error("This resource is no longer available.")
+      const isOwner = resource.authorId === authUser?.uid
+      const author = educators.find((item) => item.id === resource.authorId)?.name ?? "the author"
+      return deliverAndCount(resource, unavailableMessage(resource, isOwner, author), deliverResource, () => {
+        // The person has the file: a failed count is not their problem.
+        void updateDoc(doc(getFirebaseDb(), "resources", id), { downloads: increment(1) }).catch(() => undefined)
+      })
     },
-    [hydrateResource],
+    [authUser?.uid, educators, hydrateResource],
   )
 
   const toggleSave = useCallback(
@@ -2211,6 +2223,8 @@ export default function AppProvider({ children }: { children: ReactNode }) {
       toasts,
       ready,
       live,
+      directoryStatus,
+      resourcesLoaded,
       login,
       signup,
       logout,
@@ -2276,6 +2290,8 @@ export default function AppProvider({ children }: { children: ReactNode }) {
       isFollowing,
       isSaved,
       live,
+      directoryStatus,
+      resourcesLoaded,
       login,
       logout,
       markConversationRead,

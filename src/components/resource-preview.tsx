@@ -1,6 +1,7 @@
 import Avatar from "@/components/avatar"
 import FormatMark from "@/components/format-mark"
 import Icons from "@/components/icons"
+import useResourceDownload from "@/components/use-resource-download"
 import {
   dataUrlToBlob,
   isDocxFile,
@@ -21,7 +22,6 @@ import {
 } from "@/formats"
 import { useApp } from "@/store"
 import type { Resource } from "@/types"
-import { deliverResource } from "@/utils"
 import { useEffect, useState } from "react"
 
 export default function ResourcePreview({
@@ -31,10 +31,12 @@ export default function ResourcePreview({
   resource: Resource
   onClose: () => void
 }) {
-  const { currentUser, downloadResource, hydrateResource, toggleSave, isSaved, authorName, educatorById, notify } =
+  const { currentUser, hydrateResource, toggleSave, isSaved, authorName, educatorById, notify } =
     useApp()
   const [full, setFull] = useState(resource)
-  const [busy, setBusy] = useState(false)
+  const { downloading, download, notice } = useResourceDownload(resource)
+  const [saving, setSaving] = useState(false)
+  const busy = downloading || saving
   const saved = isSaved(resource.id)
   const authorEducator = educatorById(resource.authorId)
   const author = authorEducator?.name ?? authorName(resource.authorId)
@@ -55,23 +57,9 @@ export default function ResourcePreview({
     return () => window.removeEventListener("keydown", onKey)
   }, [onClose])
 
-  async function handleDownload() {
-    if (busy) return
-    setBusy(true)
-    try {
-      const next = await downloadResource(resource.id)
-      const current = next ?? full
-      const action = await deliverResource(current)
-      notify(action === "open" ? `Opening ${current.title}` : `Downloading ${current.title}`)
-    } catch (error) {
-      notify(error instanceof Error ? error.message : "Could not download that resource. Please try again.")
-    } finally {
-      setBusy(false)
-    }
-  }
-
   return (
     <div className="fixed inset-0 z-[60] flex items-end justify-center sm:items-center sm:p-4 lg:p-6">
+      {notice}
       <button
         type="button"
         className="absolute inset-0 bg-navy/45"
@@ -134,7 +122,7 @@ export default function ResourcePreview({
                 disabled={busy}
                 onClick={() => {
               if (busy) return
-              setBusy(true)
+              setSaving(true)
               void (async () => {
                 try {
                   await toggleSave(resource.id)
@@ -142,7 +130,7 @@ export default function ResourcePreview({
                 } catch (error) {
                   notify(error instanceof Error ? error.message : "Could not update Saved. Please try again.")
                 } finally {
-                  setBusy(false)
+                  setSaving(false)
                 }
               })()
             }}
@@ -155,7 +143,7 @@ export default function ResourcePreview({
             <button
               type="button"
               disabled={busy}
-              onClick={() => void handleDownload()}
+              onClick={() => void download()}
               className="inline-flex min-h-10 items-center gap-2 rounded-lg bg-navy px-3.5 py-2 text-[13px] font-semibold text-white hover:bg-navy-hover disabled:opacity-60"
             >
               {isLink ? <Icons.Link className="h-4 w-4" /> : <Icons.Download className="h-4 w-4" />}
