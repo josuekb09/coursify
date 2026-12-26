@@ -1,5 +1,7 @@
+import AiSmokeTestPanel from "@/components/ai-smoke-test-panel"
 import Avatar from "@/components/avatar"
 import Icons from "@/components/icons"
+import TextExtractionPanel from "@/components/text-extraction-panel"
 import { FOUNDER_EMAIL, isFounderEmail } from "@/security"
 import { useApp } from "@/store"
 import { formatBytes } from "@/utils"
@@ -187,6 +189,10 @@ export default function AdminAnalyticsView() {
       </section>
 
       <VerificationQueue />
+
+      <AiSmokeTestPanel />
+
+      <TextExtractionPanel />
 
       {/* Breakdown grids */}
       <section className="mt-8 grid gap-6 lg:grid-cols-3">

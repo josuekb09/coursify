@@ -1,9 +1,11 @@
 import Avatar from "@/components/avatar"
 import FormatMark from "@/components/format-mark"
 import Icons from "@/components/icons"
+import QuizModal from "@/components/quiz-modal"
 import ResourcePreview from "@/components/resource-preview"
 import { subjectTint } from "@/data"
-import { formatBadge, inferResourceFormat, sourceKindLabel } from "@/formats"
+import { extensionOf, formatBadge, inferResourceFormat, sourceKindLabel } from "@/formats"
+import { READABLE_EXTENSIONS } from "@/resource-bytes"
 import { useApp } from "@/store"
 import type { Resource } from "@/types"
 import { deliverResource } from "@/utils"
@@ -19,9 +21,10 @@ export default function ResourceCard({
   compact?: boolean
   onAuthor?: (authorId: string) => void
 }) {
-  const { currentUser, downloadResource, deleteResource, toggleSave, isSaved, authorName, educatorById, notify } =
+  const { currentUser, downloadResource, deleteResource, toggleSave, isSaved, authorName, educatorById, isFounder, notify } =
     useApp()
   const [previewOpen, setPreviewOpen] = useState(false)
+  const [quizOpen, setQuizOpen] = useState(false)
   const [saving, setSaving] = useState(false)
   const [downloading, setDownloading] = useState(false)
   const saved = isSaved(resource.id)
@@ -31,6 +34,11 @@ export default function ResourceCard({
   const format = resource.format ?? inferResourceFormat(resource)
   const isLink = Boolean(resource.sourceUrl && !resource.fileData && !resource.fileUrl && !resource.hasFile)
   const isSlides = format === "slides"
+  const canCreateQuiz =
+    isOwner &&
+    Boolean(currentUser?.verified || isFounder) &&
+    Boolean(resource.hasFile) &&
+    READABLE_EXTENSIONS.includes(extensionOf(resource.fileName ?? ""))
   const hasSlidePreview = Boolean(resource.slides && resource.slides.length > 0)
 
   async function handleDownload() {
@@ -141,6 +149,15 @@ export default function ResourceCard({
             {resource.downloads.toLocaleString()}
           </span>
           <div className="flex flex-wrap items-center justify-end gap-1.5">
+            {canCreateQuiz ? (
+              <button
+                type="button"
+                onClick={() => setQuizOpen(true)}
+                className="inline-flex min-h-10 items-center rounded-lg border border-line px-2.5 py-2 text-[13px] font-medium text-ink hover:border-line-strong"
+              >
+                Create quiz
+              </button>
+            ) : null}
             <button
               type="button"
               onClick={() => setPreviewOpen(true)}
@@ -185,6 +202,9 @@ export default function ResourceCard({
         </div>
       </article>
 
+      {quizOpen
+        ? createPortal(<QuizModal resource={resource} onClose={() => setQuizOpen(false)} />, document.body)
+        : null}
       {previewOpen
         ? createPortal(
             <ResourcePreview resource={resource} onClose={() => setPreviewOpen(false)} />,

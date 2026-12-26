@@ -22,7 +22,8 @@ export default defineConfig(({ mode }) => {
           advancedChunks: {
             groups: [
               { name: 'firebase-firestore', test: /node_modules[\\/]@firebase[\\/](firestore|webchannel-wrapper)/ },
-              { name: 'firebase', test: /node_modules[\\/](@firebase|firebase)[\\/]/ },
+              // AI Logic and App Check stay out: only a click on an AI button loads them.
+              { name: 'firebase', test: /node_modules[\\/](@firebase|firebase)[\\/](?!ai[\\/]|app-check[\\/])/ },
               { name: 'react', test: /node_modules[\\/](react|react-dom|scheduler)[\\/]/ },
             ],
           },

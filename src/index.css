@@ -170,3 +170,10 @@ body {
 *:hover::-webkit-scrollbar-thumb {
   background-color: var(--color-line-strong);
 }
+
+/* Printing a quiz: only the chosen sheet, never the app around it. */
+@media print {
+  body:has(> .print-sheet) > *:not(.print-sheet) {
+    display: none !important;
+  }
+}

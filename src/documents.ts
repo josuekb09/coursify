@@ -91,7 +91,14 @@ export function isZipBytes(bytes: Uint8Array) {
   return bytes.length >= 4 && bytes[0] === 0x50 && bytes[1] === 0x4b
 }
 
-export async function unzip(bytes: Uint8Array) {
+export class ZipTooLargeError extends Error {}
+
+/** `want` skips entries that are not needed; `maxBytes` caps the total decompressed size. */
+export async function unzip(
+  bytes: Uint8Array,
+  { want, maxBytes = Infinity }: { want?: (name: string) => boolean; maxBytes?: number } = {},
+) {
+  let remaining = maxBytes
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength)
   const eocd = findEocd(view, bytes.length)
   const count = u16(view, eocd + 10)
@@ -109,7 +116,7 @@ export async function unzip(bytes: Uint8Array) {
     const name = readName(bytes, offset + 46, nameLen)
     const next = offset + 46 + nameLen + extraLen + commentLen
 
-    if (name.endsWith("/")) {
+    if (name.endsWith("/") || (want && !want(normalizeZipPath(name)))) {
       offset = next
       continue
     }
@@ -119,7 +126,9 @@ export async function unzip(bytes: Uint8Array) {
     const localExtraLen = u16(view, localOff + 28)
     const dataStart = localOff + 30 + localNameLen + localExtraLen
     const compressed = bytes.subarray(dataStart, dataStart + compressedSize)
-    files.set(normalizeZipPath(name), await inflate(compressed, method))
+    const content = await inflate(compressed, method, remaining)
+    remaining -= content.length
+    files.set(normalizeZipPath(name), content)
     offset = next
   }
 
@@ -236,11 +245,29 @@ function normalizeZipPath(path: string) {
   return path.replace(/\\/g, "/").replace(/^\/+/, "")
 }
 
-async function inflate(data: Uint8Array, method: number) {
-  if (method === 0) return data
+async function inflate(data: Uint8Array, method: number, maxBytes: number) {
+  if (method === 0) {
+    if (data.length > maxBytes) throw new ZipTooLargeError("zip content too large")
+    return data
+  }
   if (method !== 8) throw new Error("unsupported zip compression")
   const stream = new Blob([toArrayBuffer(data)]).stream().pipeThrough(new DecompressionStream("deflate-raw"))
-  return new Uint8Array(await new Response(stream).arrayBuffer())
+  if (maxBytes === Infinity) return new Uint8Array(await new Response(stream).arrayBuffer())
+  // Count while reading: the size declared in the archive cannot be trusted.
+  const reader = stream.getReader()
+  const chunks: Uint8Array<ArrayBuffer>[] = []
+  let total = 0
+  for (;;) {
+    const { done, value } = await reader.read()
+    if (done) break
+    total += value.length
+    if (total > maxBytes) {
+      await reader.cancel()
+      throw new ZipTooLargeError("zip content too large")
+    }
+    chunks.push(value)
+  }
+  return new Uint8Array(await new Blob(chunks).arrayBuffer())
 }
 
 function attr(tag: string, name: string) {
@@ -259,7 +286,7 @@ function decodeXml(value: string) {
     .replace(/&apos;/g, "'")
 }
 
-function parseRels(xml: string) {
+export function parseRels(xml: string) {
   const rels: Rels = new Map()
   for (const match of xml.matchAll(/<Relationship\b([^>]*)\/?>/g)) {
     const tag = match[1]
@@ -283,21 +310,21 @@ function resolveZipPath(fromDir: string, target: string) {
   return parts.join("/")
 }
 
-function relsFor(path: string) {
+export function relsFor(path: string) {
   const slash = path.lastIndexOf("/")
   const dir = path.slice(0, slash)
   const file = path.slice(slash + 1)
   return `${dir}/_rels/${file}.rels`
 }
 
-function relatedPath(rels: Rels, fromDir: string, kind: string) {
+export function relatedPath(rels: Rels, fromDir: string, kind: string) {
   for (const rel of rels.values()) {
     if (rel.type.endsWith(`/${kind}`)) return resolveZipPath(fromDir, rel.target)
   }
   return ""
 }
 
-function slideOrder(zip: Map<string, Uint8Array>) {
+export function slideOrder(zip: Map<string, Uint8Array>) {
   const pres = zip.get("ppt/presentation.xml")
   const rels = zip.get("ppt/_rels/presentation.xml.rels")
   if (pres && rels) {

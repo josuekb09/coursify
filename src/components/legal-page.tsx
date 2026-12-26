@@ -5,7 +5,6 @@ import { useEffect, type ReactNode } from "react"
 
 export type LegalDoc = "privacy" | "terms" | "cookies"
 
-const UPDATED = "31 October 2026"
 const CONTACT = FOUNDER_EMAIL
 const OPERATOR = "Josue Kabuya, trading as Coursify"
 
@@ -90,7 +89,42 @@ function Privacy() {
           links open Google Maps; those services have their own privacy policies.
         </p>
       </Section>
-      <Section title="6. How long we keep it">
+      <Section title="6. AI quiz drafts (Google Gemini)">
+        <p>
+          Verified teachers can ask for a draft quiz made from their own material. The file is read in your browser and
+          is not sent. Nothing goes to Google until you tick the confirmation box and choose Generate quiz. Then:
+        </p>
+        <ul>
+          <li>
+            only the text you ticked, with our fixed instructions, is sent to Google Gemini. We do not add your name,
+            email address or the file name;
+          </li>
+          <li>
+            we use Gemini's free tier. Google may use the text and the reply to provide, improve and develop its
+            products and machine learning, and people may read them. The data-processing terms in section 5 do not
+            limit this use;
+          </li>
+          <li>
+            Google reCAPTCHA checks that the request comes from the Coursify website. It collects technical
+            information about your device and browser, and may set a cookie;
+          </li>
+          <li>Coursify does not save the text or the quiz. Both disappear when you close the quiz window.</li>
+        </ul>
+        <p>
+          Never include learner names, personal information or anything confidential. This feature is optional and is
+          not available to people in the European Economic Area, Switzerland or the United Kingdom. See the{" "}
+          <a
+            href="https://ai.google.dev/gemini-api/terms"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="font-semibold text-navy underline"
+          >
+            Gemini API terms
+          </a>
+          .
+        </p>
+      </Section>
+      <Section title="7. How long we keep it">
         <p>
           We keep your information while your account is active. When you delete your account from your profile, we
           delete your profile, resources, posts, saves, follows and meetups straight away. Messages you sent are
@@ -98,14 +132,14 @@ function Privacy() {
           days.
         </p>
       </Section>
-      <Section title="7. Security">
+      <Section title="8. Security">
         <p>
           Data is encrypted in transit (HTTPS) and at rest. Access is restricted by server-side security rules, and
           passwords are never stored in readable form. No system is perfectly secure: if a breach affects your
           information, we will notify you and the Information Regulator as POPIA requires.
         </p>
       </Section>
-      <Section title="8. Your rights">
+      <Section title="9. Your rights">
         <p>You may at any time:</p>
         <ul>
           <li>ask what personal information we hold about you and receive a copy;</li>
@@ -124,10 +158,10 @@ function Privacy() {
           Email <Mail /> to exercise these rights. We answer within 30 days.
         </p>
       </Section>
-      <Section title="9. Children">
+      <Section title="10. Children">
         <p>Coursify is for educators aged 18 and over. We do not knowingly collect information from learners or children.</p>
       </Section>
-      <Section title="10. Changes">
+      <Section title="11. Changes">
         <p>If we change this policy in a meaningful way, we will tell you in the app before the change takes effect.</p>
       </Section>
     </>
@@ -231,6 +265,10 @@ function Cookies() {
           A video resource from YouTube or Vimeo loads that provider's player when you open it. We use YouTube's
           privacy-enhanced mode (youtube-nocookie.com).
         </p>
+        <p>
+          When you generate an AI quiz, Google reCAPTCHA loads to check that the request comes from Coursify, and it may
+          set a cookie. It does not load if you do not use this feature.
+        </p>
       </Section>
       <Section title="Change your choice">
         <p>
@@ -244,14 +282,14 @@ function Cookies() {
   )
 }
 
-const docs: Record<LegalDoc, { title: string; body: () => ReactNode }> = {
-  privacy: { title: "Privacy Policy", body: Privacy },
-  terms: { title: "Terms of Use", body: Terms },
-  cookies: { title: "Cookie Policy", body: Cookies },
+const docs: Record<LegalDoc, { title: string; updated: string; body: () => ReactNode }> = {
+  privacy: { title: "Privacy Policy", updated: "26 December 2026", body: Privacy },
+  terms: { title: "Terms of Use", updated: "31 October 2026", body: Terms },
+  cookies: { title: "Cookie Policy", updated: "26 December 2026", body: Cookies },
 }
 
 export default function LegalPage({ doc }: { doc: LegalDoc }) {
-  const { title, body: Body } = docs[doc]
+  const { title, updated, body: Body } = docs[doc]
   useEffect(() => {
     document.title = `${title} · Coursify`
     window.scrollTo(0, 0)
@@ -269,7 +307,7 @@ export default function LegalPage({ doc }: { doc: LegalDoc }) {
         </div>
       </header>
       <main className="mx-auto max-w-3xl px-4 pb-24 pt-12 sm:px-6 sm:pt-16">
-        <p className="font-mono text-[11px] uppercase tracking-[0.14em] text-muted">Last updated {UPDATED}</p>
+        <p className="font-mono text-[11px] uppercase tracking-[0.14em] text-muted">Last updated {updated}</p>
         <h1 className="mt-3 font-display text-[clamp(2rem,5vw,3rem)] font-bold leading-[1.05] tracking-[-0.03em]">{title}</h1>
         <nav className="mt-6 flex flex-wrap gap-2 text-[13px]" aria-label="Legal documents">
           {(Object.keys(docs) as LegalDoc[]).map((key) => (

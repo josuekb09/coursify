@@ -10,6 +10,8 @@ interface ImportMetaEnv {
   /** "true" connects Auth, Firestore and Storage to the local Firebase emulators. */
   readonly VITE_USE_EMULATORS?: string
   readonly VITE_EMAIL_DISPATCH_URL?: string
+  /** Public reCAPTCHA Enterprise site key registered in Firebase App Check. */
+  readonly VITE_RECAPTCHA_ENTERPRISE_SITE_KEY?: string
 }
 
 interface ImportMeta {
