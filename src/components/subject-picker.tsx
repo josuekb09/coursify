@@ -67,7 +67,7 @@ export default function SubjectPicker({
         }}
         className={`flex h-11 w-full items-center justify-between gap-2 rounded-lg border px-3.5 text-left text-sm text-ink disabled:opacity-50 ${fieldFocus}`}
       >
-        <span className="truncate">{value}</span>
+        <span className={`truncate ${value ? "" : "text-muted"}`}>{value || "Choose a subject"}</span>
         <Icons.Chevron className={`h-4 w-4 shrink-0 text-muted transition-transform ${open ? "rotate-180" : ""}`} />
       </button>
 

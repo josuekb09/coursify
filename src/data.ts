@@ -61,14 +61,19 @@ export const subjectOptions: Subject[] = [
 
 export const subjects = ["All", ...subjectOptions] as const
 
-export function isSubject(value: string): value is Subject {
-  return subjectOptions.includes(value as Subject)
-}
-
 export function normalizeSubject(value: string): Subject {
   const subject = value.replace(/\s+/g, " ").trim().slice(0, 100)
   if (value === "Literature") return "Literature & Language Arts"
   return subject || "Mathematics"
+}
+
+/** A teacher's own subject: empty until they choose one. */
+export function optionalSubject(value: unknown): Subject {
+  return typeof value === "string" && value.trim() ? normalizeSubject(value) : ""
+}
+
+export function teacherLabel(subject: Subject) {
+  return subject ? `${subject} teacher` : "Educator"
 }
 
 export const grades = [

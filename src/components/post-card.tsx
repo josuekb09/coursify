@@ -44,7 +44,7 @@ export default function PostCard({
           </div>
           {author ? (
             <p className="mt-0.5 font-mono text-[11px] text-muted">
-              {author.school} · {author.subject}
+              {[author.school, author.subject].filter(Boolean).join(" · ")}
             </p>
           ) : null}
           {post.body ? (

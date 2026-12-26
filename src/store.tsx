@@ -1,4 +1,4 @@
-import { MAX_FILE_BYTES, STORAGE_CAP_BYTES, normalizeSubject } from "@/data"
+import { MAX_FILE_BYTES, STORAGE_CAP_BYTES, normalizeSubject, optionalSubject } from "@/data"
 import { displayType, uploadIssue } from "@/formats"
 import {
   firebaseErrorMessage,
@@ -46,6 +46,7 @@ import {
   uid,
 } from "@/utils"
 import { playMessageChime } from "@/sound"
+import { confirmEmail } from "@/email-confirmation"
 import { dispatchOfflineEmailNotification } from "@/notifications"
 import {
   EmailAuthProvider,
@@ -213,7 +214,7 @@ function toEducator(id: string, data: Record<string, unknown>): Educator {
     name: String(data.name ?? "Educator"),
     initials: String(data.initials ?? initialsFromName(String(data.name ?? "E"))),
     school: String(data.school ?? ""),
-    subject: normalizeSubject(String(data.subject ?? "Mathematics")),
+    subject: optionalSubject(data.subject),
     bio: String(data.bio ?? ""),
     joinedYear: Number(data.joinedYear) || new Date().getFullYear(),
     createdAt: String(data.createdAt ?? new Date().toISOString()),
@@ -341,7 +342,7 @@ function educatorStub(user: User, extras?: Partial<Educator>): Educator {
     name,
     initials: initialsFromName(name),
     school: extras?.school ?? "",
-    subject: extras?.subject ?? "Mathematics",
+    subject: extras?.subject ?? "",
     bio: extras?.bio ?? "",
     joinedYear: extras?.joinedYear ?? new Date().getFullYear(),
     createdAt: extras?.createdAt ?? new Date().toISOString(),
@@ -785,6 +786,7 @@ async function migratePrivateProfile(uid: string, authEmail: string, data: Recor
 
 export default function AppProvider({ children }: { children: ReactNode }) {
   const [authUser, setAuthUser] = useState<User | null>(null)
+  const [confirmedUid, setConfirmedUid] = useState("")
   const [educators, setEducators] = useState<Educator[]>([])
   const [resources, setResources] = useState<Resource[]>([])
   const [posts, setPosts] = useState<Post[]>([])
@@ -885,6 +887,31 @@ export default function AppProvider({ children }: { children: ReactNode }) {
     )
   }, [isFounder])
 
+  // The confirmation link opens elsewhere, so look again each time the person comes back to this tab.
+  useEffect(() => {
+    if (!authUser || confirmedUid === authUser.uid) return
+    let checking = false
+    async function check(user: User) {
+      if (checking || document.visibilityState === "hidden") return
+      checking = true
+      try {
+        if (await confirmEmail(user)) setConfirmedUid(user.uid)
+      } catch {
+        /* offline: checked again on the next return, and before the request is sent */
+      } finally {
+        checking = false
+      }
+    }
+    const onReturn = () => void check(authUser)
+    onReturn()
+    window.addEventListener("focus", onReturn)
+    document.addEventListener("visibilitychange", onReturn)
+    return () => {
+      window.removeEventListener("focus", onReturn)
+      document.removeEventListener("visibilitychange", onReturn)
+    }
+  }, [authUser, confirmedUid])
+
   const requestVerification = useCallback(
     async (input: { saceNumber: string; school: string }) => {
       if (!authUser) return "Sign in first."
@@ -892,8 +919,14 @@ export default function AppProvider({ children }: { children: ReactNode }) {
       const school = sanitizePlainText(input.school, 120)
       if (!/^\d{5,12}$/.test(saceNumber)) return "Enter your SACE registration number (digits only)."
       if (school.length < 3) return "Enter the name of the school where you teach."
-      if (!authUser.emailVerified) return "Confirm your email address first, then send your request."
       try {
+        const confirmed = await withTimeout(
+          confirmEmail(authUser),
+          REQUEST_MS,
+          "Checking your email address timed out. Please try again.",
+        )
+        if (!confirmed) return "Confirm your email address first, then send your request."
+        setConfirmedUid(authUser.uid)
         await timedWrite(
           setDoc(doc(getFirebaseDb(), "verificationRequests", authUser.uid), {
             saceNumber,
@@ -1277,7 +1310,7 @@ export default function AppProvider({ children }: { children: ReactNode }) {
       founder: isFounderEmail(email) || undefined,
       initials: initialsFromName(name),
       school,
-      subject: input.subject ?? "Mathematics",
+      subject: input.subject ?? "",
       bio,
       joinedYear: new Date().getFullYear(),
       storageBytes: 0,
@@ -1414,7 +1447,7 @@ export default function AppProvider({ children }: { children: ReactNode }) {
         sanitizePlainText(patch.name ?? currentUser?.name ?? "", 80) || currentUser?.name || "Educator"
       const school = sanitizePlainText(patch.school ?? currentUser?.school ?? "", 120)
       const bio = sanitizePlainText(patch.bio ?? currentUser?.bio ?? "", 800)
-      const subject = patch.subject ?? currentUser?.subject ?? "Mathematics"
+      const subject = patch.subject ?? currentUser?.subject ?? ""
       const institutionLevel = isInstitutionLevel(patch.institutionLevel)
         ? patch.institutionLevel
         : (currentUser?.institutionLevel ?? "high-school")
@@ -2158,7 +2191,7 @@ export default function AppProvider({ children }: { children: ReactNode }) {
     () => ({
       resetPassword,
       resendVerification,
-      emailVerified: Boolean(authUser?.emailVerified),
+      emailVerified: Boolean(authUser && (authUser.emailVerified || confirmedUid === authUser.uid)),
       educators: visibleEducators,
       resources: resourcesWithFiles,
       posts,
@@ -2230,7 +2263,8 @@ export default function AppProvider({ children }: { children: ReactNode }) {
       visibleEducators,
       resetPassword,
       resendVerification,
-      authUser?.emailVerified,
+      authUser,
+      confirmedUid,
       events,
       feedPosts,
       followBackSuggestions,

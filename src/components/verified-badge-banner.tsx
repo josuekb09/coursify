@@ -1,11 +1,14 @@
 import Icons from "@/components/icons"
 import { isFounderEmail } from "@/security"
 import { useApp } from "@/store"
-import { useEffect, useState } from "react"
+import { useEffect, useRef, useState } from "react"
 
 export default function VerifiedBadgeBanner({
+  openSignal = 0,
   onViewProfile,
 }: {
+  /** Each new value opens the verification form. */
+  openSignal?: number
   onViewProfile?: () => void
 }) {
   const { currentUser } = useApp()
@@ -72,20 +75,29 @@ export default function VerifiedBadgeBanner({
   }
 
   if (currentUser?.verified) return null
-  return <TeacherVerificationPrompt />
+  return <TeacherVerificationPrompt openSignal={openSignal} />
 }
 
 const field =
   "h-10 w-full rounded-lg border border-line bg-surface px-3 text-sm text-ink outline-none focus:border-navy focus:shadow-[0_0_0_4px_rgba(26,43,74,0.10)]"
 
 /** Asks unverified members for their SACE number; the founder approves it from the admin view. */
-function TeacherVerificationPrompt() {
+function TeacherVerificationPrompt({ openSignal }: { openSignal: number }) {
   const { currentUser, verificationRequest, requestVerification, emailVerified } = useApp()
   const [open, setOpen] = useState(false)
   const [saceNumber, setSaceNumber] = useState("")
   const [school, setSchool] = useState(currentUser?.school ?? "")
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
+  const firstField = useRef<HTMLInputElement>(null)
+
+  useEffect(() => {
+    if (openSignal) setOpen(true)
+  }, [openSignal])
+
+  useEffect(() => {
+    if (open && openSignal) firstField.current?.focus()
+  }, [open, openSignal])
 
   const status = verificationRequest?.status
   const shell = "mx-4 mt-4 rounded-2xl border px-4 py-3 sm:mx-6 sm:px-5 lg:mx-10"
@@ -147,6 +159,7 @@ function TeacherVerificationPrompt() {
           <label className="block">
             <span className="sr-only">SACE registration number</span>
             <input
+              ref={firstField}
               value={saceNumber}
               onChange={(event) => setSaceNumber(event.target.value)}
               inputMode="numeric"

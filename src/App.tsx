@@ -17,8 +17,9 @@ import SubjectsView from "@/components/subjects-view"
 import ToastViewport from "@/components/toast-viewport"
 import UploadModal from "@/components/upload-modal"
 import UploadsView from "@/components/uploads-view"
+import VerificationNeededDialog from "@/components/verification-needed-dialog"
 import VerifiedBadgeBanner from "@/components/verified-badge-banner"
-import { VERIFIED_ONLY, useApp } from "@/store"
+import { useApp } from "@/store"
 import type { AuthMode, View } from "@/types"
 
 function EmailVerificationBanner() {
@@ -74,12 +75,14 @@ export default function App() {
 }
 
 function Workspace() {
-  const { currentUser, educatorById, isFounder, live, signedIn, ready, notify } = useApp()
+  const { currentUser, educatorById, isFounder, live, signedIn, ready } = useApp()
   const [view, setView] = useState<View>("dashboard")
   const [profileId, setProfileId] = useState<string | null>(null)
   const [messagePeer, setMessagePeer] = useState<string | null>(null)
   const [query, setQuery] = useState("")
   const [menuOpen, setMenuOpen] = useState(false)
+  const [verificationNeeded, setVerificationNeeded] = useState(false)
+  const [verificationSignal, setVerificationSignal] = useState(0)
   const [uploadOpen, setUploadOpen] = useState(false)
   const [gate, setGate] = useState<"landing" | AuthMode>("landing")
   const [phase, setPhase] = useState<"landing" | "auth" | "app">("landing")
@@ -162,11 +165,16 @@ function Workspace() {
 
   function openUpload() {
     if (!user.verified && !isFounder) {
-      notify(VERIFIED_ONLY)
-      window.scrollTo({ top: 0 })
+      setVerificationNeeded(true)
       return
     }
     setUploadOpen(true)
+  }
+
+  function openVerification() {
+    setVerificationNeeded(false)
+    window.scrollTo({ top: 0 })
+    setVerificationSignal((current) => current + 1)
   }
 
   function goDiscover() {
@@ -241,7 +249,7 @@ function Workspace() {
       />
 
       <EmailVerificationBanner />
-      <VerifiedBadgeBanner onViewProfile={() => goProfile(user.id)} />
+      <VerifiedBadgeBanner openSignal={verificationSignal} onViewProfile={() => goProfile(user.id)} />
 
       <div className="mx-auto flex max-w-[1440px]">
         <aside className="sticky top-16 hidden h-[calc(100dvh-4rem)] w-[212px] shrink-0 overflow-y-auto border-r border-line px-4 py-6 lg:block">
@@ -302,6 +310,9 @@ function Workspace() {
       ) : null}
 
       {uploadOpen ? <UploadModal onClose={() => setUploadOpen(false)} /> : null}
+      {verificationNeeded ? (
+        <VerificationNeededDialog onClose={() => setVerificationNeeded(false)} onVerify={openVerification} />
+      ) : null}
       <ToastViewport />
       <CookieConsent />
     </div>

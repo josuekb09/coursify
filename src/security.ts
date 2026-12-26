@@ -1,5 +1,5 @@
 import type { InstitutionLevel, Subject } from "@/types"
-import { isSubject, normalizeSubject } from "@/data"
+import { optionalSubject } from "@/data"
 import { initialsFromName } from "@/utils"
 
 export const FOUNDER_EMAIL = "kabuyatambwe03@gmail.com"
@@ -255,9 +255,7 @@ export function sanitizeEducator(raw: Partial<PersistedEducator> & { id?: string
   if (!email.includes("@")) return null
   const name = sanitizePlainText(String(raw.name ?? ""), 80)
   if (!name) return null
-  const subject = isSubject(String(raw.subject ?? ""))
-    ? (raw.subject as Subject)
-    : normalizeSubject(String(raw.subject ?? "Mathematics"))
+  const subject = optionalSubject(raw.subject)
 
   const photo =
     typeof raw.photoData === "string" && raw.photoData.startsWith("data:image/")

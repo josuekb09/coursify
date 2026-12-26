@@ -272,7 +272,7 @@ export default function AdminAnalyticsView() {
                         ) : null}
                       </div>
                       <p className="truncate font-mono text-[11px] text-muted">
-                        {educator.email} · {educator.subject} ({educator.school || "No school specified"})
+                        {educator.email} · {educator.subject || "No subject yet"} ({educator.school || "No school specified"})
                       </p>
                     </div>
                   </div>

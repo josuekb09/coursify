@@ -4,7 +4,7 @@ import CvModal from "@/components/cv-modal"
 import Icons from "@/components/icons"
 import ProfileEditor from "@/components/profile-editor"
 import ResourceCard from "@/components/resource-card"
-import { profileTabs } from "@/data"
+import { profileTabs, teacherLabel } from "@/data"
 import { institutionLabels } from "@/data"
 import { useApp } from "@/store"
 import type { Educator, ProfileTab } from "@/types"
@@ -226,7 +226,7 @@ export default function Profile({
                 ) : null}
               </h1>
               <p className="mt-1 text-[15.5px] text-ink/80">
-                {educator.subject} teacher
+                {teacherLabel(educator.subject)}
                 {educator.school ? (
                   <>
                     {" "}
@@ -288,7 +288,7 @@ export default function Profile({
                 </p>
               )}
               <dl className="mt-5 space-y-3 border-t border-line pt-5 text-[13.5px]">
-                <InfoRow icon={Icons.Layers} label="Subject" value={educator.subject} />
+                <InfoRow icon={Icons.Layers} label="Subject" value={educator.subject || "Not added yet"} />
                 <InfoRow icon={Icons.Briefcase} label="School" value={educator.school || "Not added yet"} />
                 <InfoRow icon={Icons.Book} label="Level" value={institutionLabels[educator.institutionLevel]} />
               </dl>

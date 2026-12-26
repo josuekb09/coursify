@@ -71,7 +71,7 @@ export default function EducatorCard({
 
             <div className="mt-2 flex flex-wrap items-center gap-1.5 text-[11px] text-muted">
               <span className="rounded-md border border-line bg-canvas/70 px-2 py-0.5 font-medium text-ink">
-                {educator.subject}
+                {educator.subject || "Educator"}
               </span>
               <span className="text-muted/60">•</span>
               <span className="font-mono">{institutionLabels[educator.institutionLevel]}</span>

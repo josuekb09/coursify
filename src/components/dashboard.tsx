@@ -194,7 +194,7 @@ export default function Dashboard({
                 >
                   <button type="button" onClick={() => onAuthor(educator.id)} className="min-w-0 text-left">
                     <p className="truncate text-[14px] font-semibold text-ink">{educator.name}</p>
-                    <p className="truncate text-[12px] text-muted">{educator.school || educator.subject}</p>
+                    <p className="truncate text-[12px] text-muted">{educator.school || educator.subject || "Educator"}</p>
                   </button>
                   <button
                     type="button"

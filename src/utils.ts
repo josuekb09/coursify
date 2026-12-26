@@ -167,7 +167,7 @@ export function filterResources(pool: Resource[], query: string, subject: string
 export function buildCvText(educator: Educator) {
   return [
     educator.name.toUpperCase(),
-    educator.subject,
+    educator.subject || "Educator",
     educator.school,
     educator.email,
     "",

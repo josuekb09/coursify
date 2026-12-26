@@ -145,7 +145,7 @@ export default function Header({
                         </span>
                       ) : null}
                     </span>
-                    <span className="block truncate text-[12px] text-muted">{educator.school || educator.subject}</span>
+                    <span className="block truncate text-[12px] text-muted">{educator.school || educator.subject || "Educator"}</span>
                   </span>
                 </button>
                 )
