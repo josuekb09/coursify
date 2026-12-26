@@ -23,6 +23,7 @@ export default function Dashboard({
 }) {
   const {
     currentUser,
+    directoryStatus,
     educators,
     myResources,
     feedPosts,
@@ -314,8 +315,12 @@ export default function Dashboard({
                 />
               ))}
               {suggestions.length === 0 ? (
-                <p className="text-sm text-muted">
-                  No other educators have joined yet. Invite a colleague to create an account.
+                <p role="status" className="text-sm text-muted">
+                  {directoryStatus === "loading"
+                    ? "Loading colleagues…"
+                    : directoryStatus === "error"
+                      ? "We couldn't load colleagues. Check your connection, then refresh the page."
+                      : "No other educators have joined yet. Invite a colleague to create an account."}
                 </p>
               ) : null}
             </div>

@@ -12,6 +12,7 @@
     "deploy": "npm run build && firebase deploy",
     "test:rules": "firebase emulators:exec --only firestore,storage --project demo-coursify \"node scripts/rules.test.mjs\"",
     "test:extraction": "node scripts/text-extraction.test.mjs",
+    "test:routes": "node scripts/routes.test.mjs",
     "test:search": "node scripts/search-download.test.mjs",
     "test:email": "firebase emulators:exec --only auth,firestore --project demo-coursify \"node scripts/email-confirmation.test.mjs && node scripts/verification.test.mjs\"",
     "test:quiz": "node scripts/quiz.test.mjs",

@@ -20,6 +20,7 @@ import UploadModal from "@/components/upload-modal"
 import UploadsView from "@/components/uploads-view"
 import VerificationNeededDialog from "@/components/verification-needed-dialog"
 import VerifiedBadgeBanner from "@/components/verified-badge-banner"
+import { pathForView, viewFromPath } from "@/routes"
 import { useApp } from "@/store"
 import type { AuthMode, View } from "@/types"
 
@@ -77,7 +78,7 @@ export default function App() {
 
 function Workspace() {
   const { currentUser, educatorById, isFounder, live, resources, signedIn, ready } = useApp()
-  const [view, setView] = useState<View>("dashboard")
+  const [view, setView] = useState<View>(() => viewFromPath(window.location.pathname))
   const [profileId, setProfileId] = useState<string | null>(null)
   const [messagePeer, setMessagePeer] = useState<string | null>(null)
   const [query, setQuery] = useState("")
@@ -90,16 +91,21 @@ function Workspace() {
   const [phase, setPhase] = useState<"landing" | "auth" | "app">("landing")
   const [profileEditing, setProfileEditing] = useState(false)
   const onboarded = useRef(false)
+  const wasSignedIn = useRef(false)
 
   useEffect(() => {
     if (signedIn) {
+      wasSignedIn.current = true
       setPhase("app")
       return
     }
     if (phase === "auth") return
     setPhase("landing")
     setGate("landing")
-    setView("dashboard")
+    // Signing out goes back to the start. Before signing in, a direct link is kept for afterwards.
+    if (wasSignedIn.current) window.history.replaceState(null, "", "/")
+    wasSignedIn.current = false
+    setView(viewFromPath(window.location.pathname))
     setProfileId(null)
     setMessagePeer(null)
     setQuery("")
@@ -109,6 +115,13 @@ function Workspace() {
     setProfileEditing(false)
     onboarded.current = false
   }, [signedIn, phase])
+
+  // Keep the address in step with the page, so that a reload stays on Discover.
+  useEffect(() => {
+    if (!signedIn) return
+    const path = pathForView(view, window.location.pathname)
+    if (path) window.history.replaceState(null, "", path)
+  }, [signedIn, view])
 
   useEffect(() => {
     if (!currentUser || phase !== "app") return
